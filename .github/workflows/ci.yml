@@ -5,6 +5,13 @@ on:
     branches: [ main, develop, 'feature/**' ]
   pull_request:
     branches: [ main, develop ]
+  workflow_dispatch:
+    inputs:
+      simular_fallo:
+        description: 'Simular fallo en Produccion para probar Rollback'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   commit-y-pruebas:
@@ -92,6 +99,10 @@ jobs:
 
       - name: Desplegar y ejecutar smoke test de integridad del artefacto
         run: |
+          if [ "${{ inputs.simular_fallo }}" = "true" ]; then
+            echo "ERROR: Fallo detectado en smoke test de Produccion (simulacro de rollback)."
+            exit 1
+          fi
           echo "Desplegando version estable en entorno de Produccion..."
           ls -lh deploy/produccion/
           jar tf deploy/produccion/taller-automatizacion-pruebas-*.jar > /dev/null
