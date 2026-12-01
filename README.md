@@ -25,27 +25,27 @@ Se aplica una estrategia escalonada basada en la pirámide de pruebas (13 prueba
 ### Estructura del proyecto
 
 ```text
-examen-autop/
-├── .github/workflows/ci.yml                 # Pipeline CI/CD de 4 etapas en GitHub Actions
-├── docs/evidencias/                         # Capturas de ejecución, despliegue y rollback
+examen-autopruebas/
+├── .github/workflows/ci.yml                  # Pipeline CI/CD de 4 etapas en GitHub Actions
+├── docs/evidencias/                          # Capturas de ejecución, despliegue y rollback
 ├── src/
 │   ├── main/java/com/examen/pedidos/
-│   │   ├── CalculadoraDescuento.java        # Cálculo de descuentos y envío gratis
-│   │   ├── RepositorioInventario.java       # Interfaz de inventario
-│   │   ├── RepositorioInventarioMemoria.java# Implementación en memoria
-│   │   └── ServicioPedido.java              # Orquestación de pedidos
+│   │   ├── CalculadoraDescuento.java         # Cálculo de descuentos y envío gratis
+│   │   ├── RepositorioInventario.java        # Interfaz de inventario
+│   │   ├── RepositorioInventarioMemoria.java # Implementación en memoria
+│   │   └── ServicioPedido.java               # Orquestación de pedidos
 │   └── test/
 │       ├── java/com/examen/pedidos/
-│       │   ├── CalculadoraDescuentoTest.java# Unitarias (JUnit 5)
-│       │   ├── ServicioPedidoTest.java      # Unitarias aisladas (Mockito)
-│       │   ├── ServicioPedidoIT.java        # Integración
+│       │   ├── CalculadoraDescuentoTest.java # Unitarias (JUnit 5)
+│       │   ├── ServicioPedidoTest.java       # Unitarias aisladas (Mockito)
+│       │   ├── ServicioPedidoIT.java         # Integración
 │       │   └── bdd/
-│       │       ├── EjecutorAceptacionIT.java# Runner Cucumber + reporte HTML
-│       │       └── PedidosSteps.java        # Step Definitions BDD
+│       │       ├── EjecutorAceptacionIT.java # Runner Cucumber + reporte HTML
+│       │       └── PedidosSteps.java         # Step Definitions BDD
 │       └── resources/features/
-│           └── procesamiento_pedidos.feature# Escenarios Gherkin en español
+│           └── procesamiento_pedidos.feature # Escenarios Gherkin en español
 ├── .gitignore
-├── pom.xml                                  # Dependencias Java 21, JUnit 5, Mockito y Cucumber
+├── pom.xml                                   # Dependencias Java 21, JUnit 5, Mockito y Cucumber
 └── README.md
 ```
 
@@ -58,8 +58,8 @@ examen-autop/
 **Requisitos:** Java JDK 21, Apache Maven 3.9+ y Git.
 
 ```bash
-git clone [https://github.com/GermanInformatica/examen-autop.git](https://github.com/GermanInformatica/examen-autop.git)
-cd examen-autop
+git clone https://github.com/GermanInformatica/examen-autopruebas.git
+cd examen-autopruebas
 
 # Ejecutar solo pruebas unitarias (Surefire: 6 pruebas)
 mvn clean test
@@ -72,9 +72,9 @@ El reporte HTML navegable de Cucumber se genera en `target/cucumber-reports/acep
 
 ### Ejecución del pipeline CI/CD (GitHub Actions)
 
-Definido en `.github/workflows/ci.yml`, se ejecuta automáticamente en cada `push` a `main`, `develop` y `feature/**`, y en cada `pull_request` hacia `main` o `develop`.
+Definido en `.github/workflows/ci.yml`, se ejecuta automáticamente en cada `push` a `main`, `develop` y `feature/**`, en cada `pull_request` hacia `main` o `develop`, y de forma manual mediante `workflow_dispatch` (con opción para simular un fallo en producción y validar el rollback).
 
-1. **Commit (`commit-y-pruebas` — *Fail-Fast*):** compila con Java 21, corre pruebas unitarias e integración, empaqueta el `.jar` y publica los artefactos `artefacto-aplicacion` y `reportes-pruebas-maven`.
+1. **Commit (`commit-y-pruebas`, *Fail-Fast*):** compila con Java 21, corre pruebas unitarias e integración, empaqueta el `.jar` y publica los artefactos `artefacto-aplicacion` y `reportes-pruebas-maven`.
 2. **Staging y *Acceptance Test Gate* (`staging-y-aceptacion`):** descarga el `.jar` hacia Staging, ejecuta los 4 escenarios BDD de Cucumber y publica `reporte-aceptacion-cucumber`. Si algún escenario falla, bloquea el avance a producción.
 3. **Despliegue a Producción (`despliegue-produccion`):** se activa únicamente en la rama `main` tras aprobar el *Acceptance Test Gate*, desplegando el artefacto validado y ejecutando un *smoke test* de integridad del `.jar`.
 4. **Rollback Automático (`rollback-produccion`):** configurado con `if: failure()`, se dispara automáticamente si falla el despliegue a producción para restaurar la última versión estable.
