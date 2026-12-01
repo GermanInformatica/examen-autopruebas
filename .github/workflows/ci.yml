@@ -1,0 +1,110 @@
+name: Pipeline CI/CD - Pruebas y Entrega Continua
+
+on:
+  push:
+    branches: [ main, develop, 'feature/**' ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  commit-y-pruebas:
+    name: 1. Commit - Compilacion, Unitarias e Integracion
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar codigo del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 21 y cache de Maven
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Compilar, empaquetar y ejecutar pruebas unitarias e integracion (Fail-Fast)
+        run: mvn -B clean verify -Dit.test=ServicioPedidoIT
+
+      - name: Guardar artefacto compilado (.jar)
+        uses: actions/upload-artifact@v4
+        with:
+          name: artefacto-aplicacion
+          path: target/taller-automatizacion-pruebas-*.jar
+
+      - name: Publicar reportes Surefire y Failsafe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reportes-pruebas-maven
+          path: |
+            target/surefire-reports/
+            target/failsafe-reports/
+          if-no-files-found: warn
+
+  staging-y-aceptacion:
+    name: 2. Staging y Acceptance Test Gate (BDD)
+    needs: commit-y-pruebas
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar codigo del repositorio
+        uses: actions/checkout@v4
+
+      - name: Descargar artefacto generado en etapa Commit
+        uses: actions/download-artifact@v4
+        with:
+          name: artefacto-aplicacion
+          path: deploy/staging
+
+      - name: Verificar despliegue en entorno Staging
+        run: ls -lh deploy/staging/
+
+      - name: Configurar Java 21 y cache de Maven
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Ejecutar Acceptance Test Gate (Cucumber BDD)
+        run: mvn -B test-compile failsafe:integration-test failsafe:verify -Dit.test=EjecutorAceptacionIT
+
+      - name: Publicar reporte HTML de Cucumber
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-aceptacion-cucumber
+          path: target/cucumber-reports/
+          if-no-files-found: warn
+
+  despliegue-produccion:
+    name: 3. Despliegue a Produccion
+    needs: staging-y-aceptacion
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar artefacto validado por Acceptance Gate
+        uses: actions/download-artifact@v4
+        with:
+          name: artefacto-aplicacion
+          path: deploy/produccion
+
+      - name: Desplegar y ejecutar smoke test de integridad del artefacto
+        run: |
+          echo "Desplegando version estable en entorno de Produccion..."
+          ls -lh deploy/produccion/
+          jar tf deploy/produccion/taller-automatizacion-pruebas-*.jar > /dev/null
+          echo "Verificacion post-despliegue exitosa."
+
+  rollback-produccion:
+    name: 4. Rollback Automatico
+    needs: despliegue-produccion
+    if: failure()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Restaurar ultima version estable
+        run: |
+          echo "Fallo detectado en despliegue a Produccion."
+          echo "Ejecutando rollback automatico a la version estable anterior..."
